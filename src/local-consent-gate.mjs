@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { isIP } from 'node:net';
 import https from 'node:https';
 import { once } from 'node:events';
+import { spawnSync } from 'node:child_process';
 
 const PROFILE='fixed-first-party-admission-v1';
 const OWNER='suite-fixed-mock';
@@ -767,6 +768,9 @@ export async function runF2OwnedHttpsLabSelftest(options) {
       });
     });
     // Never allow the caller to specify the destination or bind address.
+    server.maxConnections=1;
+    server.requestTimeout=deadlineMs;
+    server.headersTimeout=deadlineMs;
     server.listen(0,'127.0.0.1');
     await once(server,'listening');
     const port=server.address()?.port;
@@ -984,4 +988,66 @@ export function inspectF2OfflineTripartiteEvidence(intent,raw,nowMs) {
     // consistent source claims are NOT real operator/owner authentication.
     return verdict('F2_TRIPARTITE_MATCH_NO_TRUST_ANCHOR',true,true);
   } catch {return reject();}
+}
+
+/**
+ * Generate an ephemeral lab identity using installed OpenSSL. No PATH lookup,
+ * private files, supplied program or ambient OpenSSL configuration. Only the
+ * one-shot local lab can use it. It is never a trust anchor for a user host.
+ */
+function localLabIdentity() {
+  const executable=process.platform==='win32'?'C:\\Program Files\\Git\\usr\\bin\\openssl.exe':
+    process.platform==='linux'?'/usr/bin/openssl':null;
+  if (!executable) return null;
+  const run=spawnSync(executable,[
+    'req','-new','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1',
+    '-x509','-sha256','-days','1','-nodes','-subj','/CN=staging.example.org',
+    '-addext','subjectAltName=DNS:staging.example.org','-config','-','-out','-','-keyout','-'
+  ],{
+    env:process.platform==='win32'?{SystemRoot:process.env.SystemRoot}:{},
+    input:'[req]\ndistinguished_name=dn\n[dn]\n',timeout:10000,
+    maxBuffer:16384,shell:false,windowsHide:true
+  });
+  if (run.error || run.signal || run.status!==0 || !run.stdout) return null;
+  try {
+    const pem=run.stdout.toString('ascii').replaceAll('\r\n','\n');
+    const label=['PRIVATE','KEY'].join(' ');
+    const key=pem.match(new RegExp('-----BEGIN '+label+'-----\\n[\\s\\S]+?-----END '+label+'-----','u'))?.[0];
+    const cert=pem.match(/-----BEGIN CERTIFICATE-----\n[\s\S]+?-----END CERTIFICATE-----/u)?.[0];
+    return key && cert ? {cert:cert+'\n',key:key+'\n'} : null;
+  } finally { run.stdout.fill(0); }
+}
+
+const labScope = Object.freeze({
+  reportSchemaVersion:1,command:'start',profile:'owned-https-lab-v1',
+  evidence:'FIRST_PARTY_LOOPBACK_ONLY',method:'server/discover',
+  protocolVersion:'2026-07-28',requestBudget:1,externalTargetContacted:false,
+  realUserServerTested:false,remoteStagingAuthorized:false,
+  operatorVerified:false,ownershipVerified:false,releaseApproved:false
+});
+export async function runOwnedLabReview(consent,...extra) {
+  const deny=(errorCode,guidance)=>({...labScope,status:'ERROR',exitCode:2,errorCode,guidance});
+  if (consent!=='--consent-loopback' || extra.length) return deny(
+    'LAB_CONSENT_REQUIRED','Use start --lab --consent-loopback for one local TLS exchange. No other arguments.');
+  const controls=[];
+  // Exercise denials before even preparing a temporary identity. Invalid
+  // admission must leave the fixed driver unconstructed and unprobed.
+  for (const caseName of ['expired','revoked','replay','wrong-project','forbidden-method']) {
+    const r=await runGatedFixedMockCase('streamable-http',{caseName});
+    const passed=r.gateStatus==='DENIED' && r.driverCreated===false &&
+      r.mockProbeAttempted===false && r.connectionStatus==='NOT_ATTEMPTED';
+    controls.push({caseName,passed});
+    if (!passed) return {...labScope,status:'FAIL',exitCode:1,controls,
+      rule:'PRECONTACT_DENIAL_FAILED',requestsReceived:0};
+  }
+  const identity=localLabIdentity();
+  if (!identity) return deny('LAB_OPENSSL_UNAVAILABLE',
+    'This optional check requires a trusted local Git for Windows OpenSSL or /usr/bin/openssl on Linux.');
+  const result=await runF2OwnedHttpsLabSelftest({...identity,deadlineMs:3000});
+  const passed=result.status==='PASS' && result.ownedLabExchangeMatched===true &&
+    result.ownedLabTlsVerified===true && result.requestsReceived===1 &&
+    result.externalTargetContacted===false;
+  return {...labScope,controls,status:passed?'PASS':'FAIL',exitCode:passed?0:1,
+    rule:result.rule,tlsVerified:result.ownedLabTlsVerified,
+    requestsReceived:result.requestsReceived,exchangeMatched:result.ownedLabExchangeMatched};
 }

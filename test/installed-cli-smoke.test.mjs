@@ -287,8 +287,7 @@ test('R1: packed CLI installs from a temporary offline archive and handles PASS/
       assert.ok(!JSON.stringify(report).includes('fictional-private-adopter'));
       assert.ok(!JSON.stringify(report).includes('mcp.example.org'));
     };
-    const adopterRun=(mode,filepath)=>
-      invokeNode(executable,[mode,filepath],adopter,env);
+    const adopterRun=(...args)=>invokeNode(executable,args,adopter,env);
     const adopterDescriptor=JSON.parse(readFileSync(
       join(packageDir,'examples','adapter-profiles',
         'streamable-http-project.json'),'utf8'));
@@ -632,6 +631,44 @@ test('R1: packed CLI installs from a temporary offline archive and handles PASS/
     }
     assert.ok(!existsSync(join(adopter,'src','cli.mjs')),
       'downstream project must not shadow the installed CLI');
+
+    // Review must work from installed bytes with no source checkout in cwd.
+    for (const variant of ['baseline','candidate','clean']) {
+      const sample=adopterRun('start','--example',variant);
+      assert.equal(sample.status,0);
+      assert.equal(JSON.parse(sample.stdout).source,'example');
+      writeFileSync(join(adopter,variant+'.json'),sample.stdout,{flag:'wx'});
+    }
+    const fail=adopterRun('start','--review','candidate.json','--baseline','baseline.json');
+    assert.equal(fail.status,1);
+    assert.equal(JSON.parse(fail.stdout).summary.added,2);
+    const resolved=adopterRun('start','--review','clean.json','--baseline','candidate.json','--text');
+    assert.equal(resolved.status,0);
+    assert.match(resolved.stdout,/resolved 3/);
+    const sarif=adopterRun('start','--review','candidate.json','--sarif');
+    assert.equal(sarif.status,1);
+    assert.equal(JSON.parse(sarif.stdout).runs[0].results.length,3);
+    const invalidReview=adopterRun('start','--review','missing-private-file.json');
+    assert.equal(invalidReview.status,2);
+    assert.equal(JSON.parse(invalidReview.stdout).status,'ERROR');
+    assert.ok(!invalidReview.stdout.includes('missing-private'));
+    const httpDescriptor=JSON.parse(readFileSync(join(packageDir,
+      'examples','adapter-profiles','streamable-http-project.json'),'utf8'));
+    const reviewWithDescriptor=()=>{
+      writeFileSync(join(adopter,'review-descriptor.json'),JSON.stringify(httpDescriptor));
+      return adopterRun('start','--review','clean.json','--descriptor','review-descriptor.json');
+    };
+    assert.equal(reviewWithDescriptor().status,2);
+    httpDescriptor.project.name='ledger-demo';
+    const linkedReport=reviewWithDescriptor();
+    assert.equal(linkedReport.status,0);
+    assert.equal(JSON.parse(linkedReport.stdout).descriptorEvidence,'ALIAS_AND_PROFILE_MATCH_ONLY');
+    assert.ok(!linkedReport.stdout.includes(httpDescriptor.transport.endpoint));
+    httpDescriptor.policy.allowNetwork=true;
+    assert.equal(reviewWithDescriptor().status,2);
+    assert.equal(adopterRun('start','--review','clean.json','--execute').status,2);
+    assert.equal(adopterRun('start','--review','clean.json','--text','--sarif').status,2);
+    assert.equal(adopterRun('start','--lab').status,2);
 
     const fakePath = join(temp, 'FICTIONAL_MISSING_INPUT_DO_NOT_ECHO.json');
     const invalid = invokeNode(executable, ['scenario', fakePath], temp, env);

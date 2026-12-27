@@ -17,6 +17,19 @@ const cli=(...args)=>spawnSync(process.execPath,['src/cli.mjs',...args],{
   cwd:root,encoding:'utf8',shell:false,timeout:35_000,maxBuffer:65_536
 });
 
+test('Owned lab requires a single exact local opt-in and accepts no addresses or overrides',()=>{
+  for (const tail of [[],['--consent-loopback','private.example'],
+    ['--consent-loopback','--consent-loopback'],['--url','private.example']]) {
+    const r=cli('start','--lab',...tail);
+    assert.equal(r.status,2);
+    const d=JSON.parse(r.stdout);
+    assert.equal(d.errorCode,'LAB_CONSENT_REQUIRED');
+    assert.equal(d.externalTargetContacted,false);
+    assert.equal(d.remoteStagingAuthorized,false);
+    assert.doesNotMatch(r.stdout+r.stderr,/private\.example/);
+  }
+});
+
 test('M4-B3: CLI first-party selftest is consent-gated and still returns two fixed mocks',()=>{
   const x=cli('adapter-selftest');
   assert.equal(x.error,undefined);

@@ -4,7 +4,8 @@
  * never emits object names, keys or payloads in errors.
  */
 export function parseStrictJson(source) {
-  if (typeof source !== 'string' || Buffer.byteLength(source, 'utf8') > 1024*1024)
+  if (typeof source !== 'string' || source.length > 1024*1024 ||
+      new TextEncoder().encode(source).length > 1024*1024)
     throw new Error('INVALID_INPUT_SIZE');
   // Bound nesting BEFORE JSON.parse constructs potentially huge object graphs.
   // Literal brackets inside quoted strings do not affect this limit.

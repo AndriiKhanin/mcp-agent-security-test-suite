@@ -15,7 +15,8 @@ import { evaluateAdapterConsent } from './adapter-consent.mjs';
 import { runFirstPartyAdapterSelftest, runFixedModernStagingAdapterSelftest, runFixedOnboardingDemo } from './local-adapter-drivers.mjs';
 import { auditRecords, parseJsonl } from './trace.mjs';
 import { auditJsonRpcExchange } from './jsonrpc-contract.mjs';
-import { auditMcpEraTranscript } from './mcp-era-contract.mjs';
+import { auditMcpEraTranscript, REVIEW_LIMIT, parseReviewPacket, reviewContract,
+  reviewExample, reviewText, reviewSarif } from './mcp-era-contract.mjs';
 import { auditModernNegotiation } from './mcp-modern-negotiation.mjs';
 import { CLI_COMMANDS, buildCliReport, buildCliErrorReport, buildOfflineDemoResult, buildCliHelpResult, buildCliVersionResult, buildAdapterGuideResult } from './report-contract.mjs';
 
@@ -35,8 +36,16 @@ async function readBoundedFile(path,maxBytes=1024*1024) {
     if (!stat.isFile() || stat.dev !== before.dev || stat.ino !== before.ino ||
         stat.size > maxBytes) throw new Error('INVALID_FILE');
     const buff = Buffer.alloc(maxBytes + 1);
-    const { bytesRead } = await h.read(buff, 0, buff.length, 0);
-    if (bytesRead > maxBytes) throw new Error('OVERSIZED_FILE');
+    let bytesRead=0;
+    while (bytesRead<buff.length) {
+      const read=await h.read(buff,bytesRead,buff.length-bytesRead,bytesRead);
+      if (!read.bytesRead) break;
+      bytesRead+=read.bytesRead;
+    }
+    const after=await h.stat();
+    if (bytesRead>maxBytes || bytesRead!==stat.size || after.size!==stat.size ||
+        after.mtimeMs!==stat.mtimeMs || after.ctimeMs!==stat.ctimeMs)
+      throw new Error('OVERSIZED_OR_CHANGED_FILE');
     // strict UTF-8 decoding prevents silent malformed input replacement.
     return new TextDecoder('utf-8', {fatal: true}).decode(buff.subarray(0, bytesRead));
   } finally { await h.close(); }
@@ -145,12 +154,18 @@ const START_HELP_TEXT=[
   '  mcp-agent-security start [--text]',
   '  mcp-agent-security start <descriptor.json> [--text]',
   '  mcp-agent-security start --client-config <config.json> [--server NAME] [--text]',
+  '  mcp-agent-security start --example baseline|candidate|clean',
+  '  mcp-agent-security start --lab --consent-loopback',
+  '  mcp-agent-security start --review <packet.json> [--baseline <prior.json>]',
+  '      [--descriptor <descriptor.json>] [--text|--sarif]',
   '  mcp-agent-security start --help',
   '',
   'What it does:',
   '  - Runs fixed fictional security-contract checks and a disposable first-party 127.0.0.1 mock.',
   '  - Optionally validates one local, credential-free descriptor or selected client entry (max 4 KiB UTF-8).',
   '  - Requires --server NAME to choose from a client config containing 2-16 entries.',
+  '  - Reviews redacted evidence offline (32 KiB per packet). Baselines never suppress failures.',
+  '  - Optional lab uses installed OpenSSL and one fixed local HTTPS discovery request.',
   '  - Returns text with --text; otherwise JSON-v1 for CI (exit 0=match, 1=check failure, 2=invalid).',
   '',
   'What it does NOT do:',
@@ -160,6 +175,67 @@ const START_HELP_TEXT=[
   'Next: start --text, then inspect a fictional local config offline.',
   'Real non-production HTTPS staging needs separate exact-target approval under Issue #21.'
 ].join('\n')+'\n';
+
+const reviewMessages=Object.freeze({
+  INVALID_REVIEW_ARGUMENTS:'Run start --help for the review syntax.',
+  INVALID_REVIEW_PACKET:'Check UTF-8, the review v1 fields and the 32 KiB limit.',
+  INVALID_REVIEW_BASELINE:'Provide a readable, valid previous review packet.',
+  INCOMPATIBLE_REVIEW_BASELINE:'Use the same subject, source and policy for both packets.',
+  INCOMPATIBLE_DESCRIPTOR:'Check the v1 descriptor, subject, streamable HTTP and 2026-07-28 profile.'
+});
+
+async function reviewCommand(args) {
+  let code='INVALID_REVIEW_ARGUMENTS';
+  try {
+    if (args[1]==='--example') {
+      if (args.length!==3) throw new Error();
+      emit(reviewExample(args[2]));
+      return 0;
+    }
+    const options=args.slice(2);
+    const format=['--text','--sarif'].includes(options.at(-1))?options.pop():'--json';
+    const file=()=>{
+      const path=options.shift();
+      if (!path || path.startsWith('-')) throw new Error();
+      return path;
+    };
+    const current=file();
+    const consume=flag=>{
+      if (options[0]!==flag) return null;
+      options.shift();
+      return file();
+    };
+    const previous=consume('--baseline'), descriptor=consume('--descriptor');
+    if (options.length) throw new Error();
+    code='INVALID_REVIEW_PACKET';
+    const text=await readBoundedFile(current,REVIEW_LIMIT);
+    const packet=parseReviewPacket(text);
+    code='INVALID_REVIEW_BASELINE';
+    const before=previous?await readBoundedFile(previous,REVIEW_LIMIT):null;
+    let report;
+    try { report=reviewContract(text,before); }
+    catch (err) {
+      if (Object.hasOwn(reviewMessages,err.message)) code=err.message;
+      throw err;
+    }
+    if (descriptor) {
+      code='INCOMPATIBLE_DESCRIPTOR';
+      const data=parseStrictJson(await readBoundedFile(descriptor,4096));
+      const checked=inspectProjectAdapter(data);
+      if (checked.transport!=='streamable-http' || packet.subject!==data.project.name ||
+          checked.protocolVersion!==report.protocol) throw new Error();
+      report.descriptorEvidence='ALIAS_AND_PROFILE_MATCH_ONLY';
+    }
+    if (format==='--text') process.stdout.write(reviewText(report));
+    else emit(format==='--sarif'?reviewSarif(report):report);
+    return report.exitCode;
+  } catch {
+    emit({reportSchemaVersion:1,command:'start',profile:'mcp-release-review-v1',
+      status:'ERROR',exitCode:2,errorCode:code,guidance:reviewMessages[code],
+      externalTargetContacted:false,executionEnabled:false});
+    return 2;
+  }
+}
 
 async function runOfflineDemo() {
   // No caller-controlled paths: these two fictional fixtures are shipped in
@@ -187,6 +263,20 @@ async function main() {
      (args[1]==='--help' || args[1]==='-h')){
     process.stdout.write(START_HELP_TEXT);
     return 0;
+  }
+  if (command==='start' && ['--review','--example'].includes(args[1]))
+    return reviewCommand(args);
+  if (command==='start' && args[1]==='--lab') {
+    try {
+      const {runOwnedLabReview}=await import('./local-consent-gate.mjs');
+      const report=await runOwnedLabReview(...args.slice(2));
+      emit(report);
+      return report.exitCode;
+    } catch {
+      emit({reportSchemaVersion:1,command:'start',profile:'owned-https-lab-v1',
+        status:'ERROR',exitCode:2,errorCode:'LAB_UNAVAILABLE',externalTargetContacted:false});
+      return 2;
+    }
   }
   const startText=command==='start' && args.at(-1)==='--text';
   const startArgs=startText?args.slice(0,-1):args;

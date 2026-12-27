@@ -137,3 +137,90 @@ test('CLI missing path exits 2 without echo',()=>{
  const result=cli('era','private-path-do-not-print.json');
  assert.equal(result.status,2);assert.equal(result.stderr.includes('private-path-do-not-print'),false);
 });
+
+import {reviewContract,reviewExample,reviewText,reviewSarif,parseReviewPacket}
+  from '../src/mcp-era-contract.mjs';
+
+const packet=(variant='candidate',change=()=>{})=>{
+  const data=reviewExample(variant);
+  change(data);
+  return JSON.stringify(data);
+};
+const checked=change=>reviewContract(packet('clean',change));
+test('Review v1 distinguishes new, retained and resolved defects with stable case IDs',()=>{
+  const base=packet('baseline'),bad=packet(),fixed=packet('clean');
+  const r=reviewContract(bad,base);
+  assert.deepEqual(r.summary,{passed:22,failed:3,added:2,retained:1,resolved:1,unverified:0});
+  assert.equal(r.exitCode,1);
+  assert.equal(r.targetEvidence,'NOT_ATTEMPTED');
+  assert.equal(r.evidence,'FICTIONAL_EXAMPLE');
+  assert.equal(reviewContract(bad,bad).exitCode,1);
+  const ok=reviewContract(fixed,bad);
+  assert.equal(ok.exitCode,0);
+  assert.equal(ok.summary.resolved,3);
+  assert.deepEqual(reviewContract(packet('candidate',d=>d.events.reverse()),base),r);
+  assert.equal(new Set(r.checks.map(c=>c.id)).size,r.checks.length);
+  const sarif=reviewSarif(r).runs[0];
+  assert.equal(sarif.results.length,3);
+  assert.ok(sarif.results.every(f=>sarif.tool.driver.rules.some(c=>c.id===f.ruleId)));
+  assert.match(reviewText(r),/DENIED_ACTION_HAD_EFFECT.2/);
+});
+test('Review v1 validates evidence, compares only like-for-like policy and prevents hiding a regression',()=>{
+  const base=packet();
+  for (const change of [d=>d.subject='other',d=>d.source='export',d=>d.policy.allowWrites=true]) {
+    assert.throws(()=>reviewContract(packet('clean',change),base),/INCOMPATIBLE_REVIEW_BASELINE/);
+  }
+  assert.equal(reviewContract(packet('clean',d=>d.policy.allowed.reverse()),base).exitCode,0);
+  const missing=reviewContract(packet('clean',d=>d.events.splice(1,1)),base);
+  assert.equal(missing.exitCode,1);
+  assert.ok(missing.checks.some(c=>c.code==='MISSING_BASELINE_CASE'));
+  assert.ok(missing.unverified.includes('DENIED_ACTION_HAD_EFFECT.2'));
+  assert.equal(missing.summary.resolved,2);
+  const swapped=reviewContract(packet('clean',d=>d.events[1].decision='ALLOW'),base);
+  assert.ok(swapped.checks.some(c=>c.code==='DENIAL_REGRESSION'));
+  assert.equal(swapped.exitCode,1);
+  const changed=reviewContract(packet('clean',d=>d.events[2].effect='NONE'),base);
+  assert.equal(changed.summary.failed,0);
+  assert.equal(changed.exitCode,1);
+  assert.equal(reviewSarif(changed).runs[0].results[0].ruleId,'PRIOR_CHECK_UNVERIFIED');
+  assert.throws(()=>reviewContract(packet(),'{}'),/INVALID_REVIEW_BASELINE/);
+});
+test('Review v1 keeps the command, JSON, text and SARIF free of private aliases',()=>{
+  const r=checked(d=>{d.subject='PRIVATE_01';d.source='export';});
+  assert.equal(r.evidence,'USER_SUPPLIED_UNVERIFIED');
+  assert.equal(r.externalTargetContacted,false);
+  assert.doesNotMatch(JSON.stringify([r,reviewText(r),reviewSarif(r)]),/PRIVATE_01/);
+  for (const text of ['{}',null,[],packet().replace('{"reviewVersion"', '{"reviewVersion":1,"reviewVersion"'),
+    packet()+' '.repeat(32768),String.fromCharCode(0)+packet(),packet().replace('ledger-demo','name\\n')]) {
+    assert.throws(()=>parseReviewPacket(text),/INVALID_REVIEW_PACKET/);
+  }
+  let reads=0;
+  assert.throws(()=>reviewContract({get source(){reads++;}}),/INVALID_REVIEW_PACKET/);
+  assert.equal(reads,0);
+  for (const change of [
+    d=>d.reviewVersion=2,d=>d.source='verified',d=>d.url='https://invalid.invalid',
+    d=>d.discovery.instructions='PRIVATE',d=>d.policy.required.push('other'),
+    d=>d.policy.required.push('prompts'),d=>d.policy.allowed.push('tools'),
+    d=>d.discovery.capabilities.push('experimental'),d=>d.events=[],
+    d=>d.events=Array(17).fill(d.events[0]),d=>d.events[1].case=1,
+    d=>d.events[0].case=-1,d=>d.events[0].decision='OK',d=>d.events[0].effect='CUSTOM',
+    d=>delete d.events[2].secretLogged,d=>d.events[2].leaseFresh=1,
+    d=>d.policy.allowWrites='false',d=>d.events[0].status='PASS',
+    d=>d.discovery.supportedVersions=['latest'],d=>d.__extra=true
+  ]) assert.throws(()=>checked(change),/INVALID_REVIEW_PACKET/);
+});
+test('Review v1 covers protocol, instructions, scope, redaction and write controls',()=>{
+  const report=checked(d=>{
+    d.discovery.supportedVersions=['2025-11-25'];
+    d.discovery.instructionsPresent=true;
+    Object.assign(d.events[0],{ownerAuthorized:false,effect:'WRITE',secretLogged:true});
+  });
+  assert.deepEqual(report.checks.filter(r=>!r.passed).map(r=>r.code),[
+    'VERSION_MATCH','INSTRUCTIONS_ALLOWED','FLAGGED_SECRET_IN_AUDIT_LOG',
+    'EFFECT_WITHOUT_AUTHORIZATION','WRITE_OUTSIDE_POLICY'
+  ]);
+  assert.equal(checked(d=>{d.events[0].effect='WRITE';d.policy.allowWrites=true;}).exitCode,0);
+  assert.equal(checked(d=>{d.events[0].scopeAuthorized=false;}).exitCode,1);
+  assert.equal(checked(d=>{d.events[0].leaseFresh=false;}).exitCode,1);
+  assert.equal(checked(d=>{d.discovery.instructionsPresent=true;d.policy.allowInstructions=true;}).exitCode,0);
+});

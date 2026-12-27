@@ -63,7 +63,8 @@ export function auditRecords(records) {
     failureCount,findingsTruncated:failureCount>failures.length,failures};
 }
 export function parseJsonl(text) {
-  if(typeof text!=='string' || Buffer.byteLength(text,'utf8')>1024*1024)
+  if(typeof text!=='string' || text.length>1024*1024 ||
+     new TextEncoder().encode(text).length>1024*1024)
     throw new Error('OVERSIZED_INPUT');
   const records=[];
   text.split(/\r?\n/u).forEach((line,i)=>{
