@@ -138,7 +138,7 @@ test('CLI missing path exits 2 without echo',()=>{
  assert.equal(result.status,2);assert.equal(result.stderr.includes('private-path-do-not-print'),false);
 });
 
-import {reviewContract,reviewExample,reviewText,reviewSarif,parseReviewPacket}
+import {reviewContract,reviewExample,reviewText,reviewSarif,parseReviewPacket,projectDiscovery}
   from '../src/mcp-era-contract.mjs';
 
 const packet=(variant='candidate',change=()=>{})=>{
@@ -147,6 +147,25 @@ const packet=(variant='candidate',change=()=>{})=>{
   return JSON.stringify(data);
 };
 const checked=change=>reviewContract(packet('clean',change));
+test('Review v1 projects a redacted discovery result without adopting server text or identity',()=>{
+  const response={jsonrpc:'2.0',id:'PRIVATE_ID',result:{resultType:'complete',
+    supportedVersions:['2026-07-28'],capabilities:{tools:{listChanged:true},resources:{}},
+    _meta:{'io.modelcontextprotocol/serverInfo':{name:'PRIVATE_NAME'}},
+    instructions:'PRIVATE_TEXT',ttlMs:1000,cacheScope:'public'}};
+  const reduced=projectDiscovery(JSON.stringify(response));
+  assert.deepEqual(reduced,{supportedVersions:['2026-07-28'],
+    capabilities:['resources','tools'],instructionsPresent:true});
+  assert.doesNotMatch(JSON.stringify(reduced),/PRIVATE/);
+  for (const change of [m=>m.error={},m=>m.result.resultType='progress',
+    m=>m.result.capabilities.experimental={},m=>m.result.capabilities.tools=null,
+    m=>m.result.instructions=[],m=>m.id=false,m=>m.result.supportedVersions=['unknown'],
+    m=>m.result.ttlMs=-1,m=>m.result.extra='unreviewed',m=>m.result._meta=null]) {
+    const copy=structuredClone(response);change(copy);
+    assert.throws(()=>projectDiscovery(JSON.stringify(copy)),/INVALID_DISCOVERY_EXPORT/);
+  }
+  assert.throws(()=>projectDiscovery(' '.repeat(32769)),/INVALID_DISCOVERY_EXPORT/);
+  assert.throws(()=>projectDiscovery('{"jsonrpc":"2.0","jsonrpc":"2.0"}'),/INVALID_DISCOVERY_EXPORT/);
+});
 test('Review v1 distinguishes new, retained and resolved defects with stable case IDs',()=>{
   const base=packet('baseline'),bad=packet(),fixed=packet('clean');
   const r=reviewContract(bad,base);

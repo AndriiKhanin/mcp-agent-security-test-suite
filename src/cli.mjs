@@ -16,7 +16,7 @@ import { runFirstPartyAdapterSelftest, runFixedModernStagingAdapterSelftest, run
 import { auditRecords, parseJsonl } from './trace.mjs';
 import { auditJsonRpcExchange } from './jsonrpc-contract.mjs';
 import { auditMcpEraTranscript, REVIEW_LIMIT, parseReviewPacket, reviewContract,
-  reviewExample, reviewText, reviewSarif } from './mcp-era-contract.mjs';
+  reviewExample, reviewText, reviewSarif, projectDiscovery } from './mcp-era-contract.mjs';
 import { auditModernNegotiation } from './mcp-modern-negotiation.mjs';
 import { CLI_COMMANDS, buildCliReport, buildCliErrorReport, buildOfflineDemoResult, buildCliHelpResult, buildCliVersionResult, buildAdapterGuideResult } from './report-contract.mjs';
 
@@ -157,7 +157,7 @@ const START_HELP_TEXT=[
   '  mcp-agent-security start --example baseline|candidate|clean',
   '  mcp-agent-security start --lab --consent-loopback',
   '  mcp-agent-security start --review <packet.json> [--baseline <prior.json>]',
-  '      [--descriptor <descriptor.json>] [--text|--sarif]',
+  '      [--descriptor <descriptor.json>] [--capture <discovery.json>] [--text|--sarif]',
   '  mcp-agent-security start --help',
   '',
   'What it does:',
@@ -179,6 +179,8 @@ const START_HELP_TEXT=[
 const reviewMessages=Object.freeze({
   INVALID_REVIEW_ARGUMENTS:'Run start --help for the review syntax.',
   INVALID_REVIEW_PACKET:'Check UTF-8, the review v1 fields and the 32 KiB limit.',
+  INVALID_DISCOVERY_EXPORT:'Supply a redacted discovery response up to 32 KiB for an export packet.',
+  DISCOVERY_MISMATCH:'The supplied discovery response and review fields disagree. Check the original observation.',
   INVALID_REVIEW_BASELINE:'Provide a readable, valid previous review packet.',
   INCOMPATIBLE_REVIEW_BASELINE:'Use the same subject, source and policy for both packets.',
   INCOMPATIBLE_DESCRIPTOR:'Check the v1 descriptor, subject, streamable HTTP and 2026-07-28 profile.'
@@ -205,7 +207,7 @@ async function reviewCommand(args) {
       options.shift();
       return file();
     };
-    const previous=consume('--baseline'), descriptor=consume('--descriptor');
+    const previous=consume('--baseline'), descriptor=consume('--descriptor'), capture=consume('--capture');
     if (options.length) throw new Error();
     code='INVALID_REVIEW_PACKET';
     const text=await readBoundedFile(current,REVIEW_LIMIT);
@@ -225,6 +227,14 @@ async function reviewCommand(args) {
       if (checked.transport!=='streamable-http' || packet.subject!==data.project.name ||
           checked.protocolVersion!==report.protocol) throw new Error();
       report.descriptorEvidence='ALIAS_AND_PROFILE_MATCH_ONLY';
+    }
+    if (capture) {
+      code='INVALID_DISCOVERY_EXPORT';
+      if (packet.source!=='export') throw new Error();
+      const observed=projectDiscovery(await readBoundedFile(capture,REVIEW_LIMIT));
+      code='DISCOVERY_MISMATCH';
+      if (JSON.stringify(observed)!==JSON.stringify(packet.discovery)) throw new Error();
+      report.discoveryEvidence='UNVERIFIED_EXPORT_PROJECTION_MATCH';
     }
     if (format==='--text') process.stdout.write(reviewText(report));
     else emit(format==='--sarif'?reviewSarif(report):report);

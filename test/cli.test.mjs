@@ -207,8 +207,21 @@ test('F1 start gives fixed, privacy-safe 4 KiB error guidance',()=>{
    assert.ok(!JSON.stringify(j).includes('PRIVATE_F1_'));
    assert.ok(!JSON.stringify(j).includes('private.json'));
   }
-  writeFileSync(file,' '.repeat(4097));
-  assert.equal(cli('start','--client-config',file).status,2);
+  // #59: whitespace alone is invalid JSON at either size. Keep the same
+  // valid document at both byte counts so only the size guard distinguishes it.
+  for (const [body,flags] of [
+    [JSON.stringify({mcpServers:{private:{command:'node'}}}),['--client-config']],
+    [readFileSync(join(cwd,'examples/adapter-profiles/stdio-project.json'),'utf8'),[]]
+  ]) {
+    const limit=body+' '.repeat(4096-Buffer.byteLength(body));
+    writeFileSync(file,limit);
+    assert.equal(cli('start',...flags,file).status,0);
+    writeFileSync(file,limit+' ');
+    const rejected=cli('start',...flags,file);
+    assert.equal(rejected.status,2);
+    assert.match(JSON.parse(rejected.stdout).guidance[0].nextStep,/4 KiB/);
+    assert.doesNotMatch(rejected.stdout+rejected.stderr,/1 MiB|private\.json/);
+  }
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 

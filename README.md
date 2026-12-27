@@ -1,5 +1,34 @@
 # MCP Agent Security Test Suite — v0.0.10-rc.1
 
+Review a release against a fixed MCP policy before deployment. Compare the same action cases, see what changed, assign follow-up and verify the next run. Keep evidence on the operator's computer.
+
+**Candidate for evaluation.** The offline desk and CLI accept a small redacted evidence format. Results describe the input and any explicitly chosen first-party lab run. The tool does not verify a customer server, provide security certification or approve deployment.
+
+## Try Review Desk
+
+With Git and Node 20 or 22, run the following in a reviewed checkout. Use a new output directory outside the checkout to keep it clean.
+
+```sh
+node desk/build.mjs ../review-desk.html > ../desk-receipt.json
+node src/cli.mjs start --help
+```
+
+Open the generated HTML file in a browser. **Candidate** shows three findings. **After fixes** shows the same 25 checks passing. Select **New review** for your own redacted cases. Switch between English and Russian in the toolbar.
+
+| Need | Entry point |
+| --- | --- |
+| One project, baseline, follow-up, print or PDF | [Review Desk](desk/README.md) |
+| First run, descriptor or selected client configuration | [CLI guide](docs/GETTING_STARTED.md) |
+| Scriptable comparison, evidence formats and exit codes | [CI contract](docs/CLI_REPORTS.md#offline-release-review) |
+| Fixed local HTTPS exchange with explicit opt-in | [Local lab](docs/GETTING_STARTED.md#owned-https-lab) |
+| External acceptance and publication requirements | [Delivery status](ROADMAP.md#delivery-checkpoint) |
+
+## Team support
+
+The MIT software stays free. A scoped implementation service can cover policy setup, repeatable CLI checks, team training and a retest. Managed reviews can add periodic comparison and reporting across up to twelve projects. Use **Export → Plan team support** to prepare a minimal scope file. Only share it through a channel agreed with your provider. No checkout, subscription, public issue or automatic upload is created. Never share a private workspace in a public issue.
+
+The desk is a separate, source-built companion. The 80-path npm candidate carries the CLI. [Build the companion from source](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/tree/product/review-desk-20261227/desk) if using an installed package.
+
 ## Independent beta: one safe first run (about 10 minutes)
 
 This free, unpublished candidate runs **fictional security-contract checks**,
@@ -43,10 +72,10 @@ can advance.
 
 ## Start here: the finite product v1.0 roadmap
 
-**Current status (2026-11-17): F0 DONE, F1 IN PROGRESS;
-F2 offline/source-only development IN PROGRESS; product v1.0 NOT RELEASED.** The suite has offline fictional contract
-checks, owned local MCP mocks and CI, **not** an approved connection
-to an arbitrary MCP project or a general prompt-injection detector.
+**Engineering checkpoint (2026-12-27) · F0 DONE, F1 IN PROGRESS.**
+F2 has a bounded local HTTPS lab. F3 and F4 include local evidence review
+and reporting. External staging, supported-platform beta, independent
+assessment and publication remain open. Product v1.0 is unreleased.
 
 **[See the single F0–F6 roadmap, release finish line and acceptance
 criteria](ROADMAP.md#product-v10--finite-finish-line-authoritative-delivery-plan)**

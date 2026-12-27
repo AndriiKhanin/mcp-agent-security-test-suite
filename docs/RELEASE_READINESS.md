@@ -1,5 +1,21 @@
 # v0.0.10 stable release readiness — preflight, NOT a release
 
+## Integrated candidate
+
+Follow the [current engineering checkpoint](../ROADMAP.md#delivery-checkpoint). Preserve the earlier pinned evidence below as history. An assessor should independently obtain the exact commit, compare Git state and expected package inventory, rerun the four platform jobs and compare the bytes being proposed. The separate desk has a distinct build receipt and is excluded from npm. Its tests run during the source regression suite.
+
+```sh
+git status --porcelain
+git rev-parse HEAD
+node examples/offline-ci-check.mjs --local-full
+node tools/reviewer-handoff.mjs doctor
+node tools/reviewer-handoff.mjs snapshot > ../core-receipt.json
+node tools/reviewer-handoff.mjs verify ../core-receipt.json
+node desk/build.mjs ../review-desk.html > ../desk-receipt.json
+```
+
+Use a clean checkout and new output paths. Preserve exact UTF-8 bytes for the receipt. The doctor and verification run disposable, offline npm operations. The core receipt covers the existing package and test/tool inventories. The desk receipt names its separate sources and the generated HTML digest. Cross-platform source bytes may differ due to checkout line endings. Compare the same kind of digest and the same reviewed environment. Do not infer publication rights, independent assessment, target permission or external participation from these receipts.
+
 > **Product finish line:** [F0–F6 roadmap](../ROADMAP.md#product-v10--finite-finish-line-authoritative-delivery-plan) and [single tracking #385](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/issues/385). As of 2026-10-31, **F0 DONE, F1 IN PROGRESS** ([PR #387](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/pull/387), [main 4/4 CI](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/actions/runs/41214207624)), live external MCP authorization [#21](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/issues/21), independent beta [#59](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/issues/59), independent review [#43](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/issues/43) and owner publication permission **remain open**. Internal 4/4 CI is not release approval. Candidate `0.0.10-rc.1` unpublished.
 
 

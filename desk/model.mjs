@@ -96,6 +96,13 @@ export function teamReport(entries) {
   return {reviewDeskReportVersion:1,status:summary.blocked?'FAIL':'PASS',summary,
     entries:entries.map(({report,triage},index)=>({project:index+1,report,triage}))};
 }
+/** A buyer can request an estimate without disclosing aliases or results. */
+export function engagementScope(entries,target) {
+  const {projects,compared}=portfolioSummary(entries);
+  if (!['pilot','managed'].includes(target) || (target==='pilot' && projects!==1)) invalid();
+  return {requestVersion:1,projectCount:projects,comparisonCount:compared,target,
+    evidence:entries[0].current.source==='example'?'example':'unverified'};
+}
 export function csvReport(entries) {
   const lines=[['project','source','control','result','severity','change','team','step']];
   for (const {project,report,triage} of teamReport(entries).entries) {

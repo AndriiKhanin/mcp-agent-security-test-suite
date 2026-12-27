@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {makeEntry,updateEntry,demoEntry,openWorkspace,saveWorkspace,teamReport,
-  csvReport,portfolioSummary} from './model.mjs';
+  csvReport,portfolioSummary,engagementScope} from './model.mjs';
 import {reviewExample,reviewContract} from '../src/mcp-era-contract.mjs';
 import {buildDesk,deskReceipt} from './build.mjs';
 
@@ -82,6 +82,10 @@ test('Portfolio is atomic, bounded, and separates user evidence from examples',(
   assert.equal(report.summary.blocked,1);
   assert.equal(report.summary.critical,1);
   assert.doesNotMatch(JSON.stringify(report),/private0/);
+  assert.throws(()=>engagementScope(entries,'pilot'));
+  assert.deepEqual(engagementScope(entries,'managed'),{requestVersion:1,
+    projectCount:2,comparisonCount:0,target:'managed',evidence:'unverified'});
+  assert.equal(engagementScope([demoEntry()],'pilot').evidence,'example');
 });
 test('Batch CI reads only bounded stdin, redacts names and distinguishes codes 0/1/2',()=>{
   const file=fileURLToPath(new URL('./batch.mjs',import.meta.url));

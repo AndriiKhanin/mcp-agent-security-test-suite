@@ -1,4 +1,35 @@
-# Local-first development tests (GitHub Actions budget control)
+# First review
+
+Use Node.js 20 or 22 on Windows or Ubuntu. No registry install or npm dependencies are needed for a source checkout. If you have the local npm candidate installed, replace `node src/cli.mjs` with `mcp-agent-security`.
+
+1. Run `node src/cli.mjs start --help` for the supported entry point. Run `node src/cli.mjs start --text` for the fixed demo, which opens a disposable first-party loopback mock.
+2. To validate a local descriptor only, use `node src/cli.mjs start examples/adapter-profiles/streamable-http-project.json --text`. For one supported client entry, use `node src/cli.mjs start --client-config client.json --server NAME --text`. The built-in demo remains separate from your configuration. No command in the configuration is executed.
+3. Use **Review Desk → New review** or the [CLI packet reference](CLI_REPORTS.md#offline-release-review) to record redacted observations. Keep the previous approved packet under independent change control. Review your own release using `node src/cli.mjs start --review current.json --baseline baseline.json --text`.
+4. Fix a finding, gather the same cases again, and repeat the command. Do not copy a sample into a factual report. A passed comparison is scoped to the supplied evidence.
+
+## Run a complete example
+
+Run these commands from a disposable checkout, with a writable parent folder and unused output names. Use UTF-8 output redirection, for example Bash or PowerShell 7.4+. In Windows PowerShell 5.1 use `| Set-Content -Encoding utf8 <path>` instead of `>`.
+
+```sh
+node src/cli.mjs start --example baseline > ../baseline.json
+node src/cli.mjs start --example candidate > ../candidate.json
+node src/cli.mjs start --example clean > ../clean.json
+node src/cli.mjs start --review ../candidate.json --baseline ../baseline.json --text
+node src/cli.mjs start --review ../clean.json --baseline ../candidate.json --text
+```
+
+The first review deliberately exits **1** with two new failures, one recurring failure and one fix. The last review exits **0** with three fixes and 25 passing checks. Run them separately when your shell stops on a non-zero exit. `--example` prints a packet rather than a verdict.
+
+## Owned HTTPS lab
+
+Choose `node src/cli.mjs start --lab --consent-loopback` only to exercise the built-in non-production lab. This is separate from the offline file comparisons. The opt-in covers a single local request for this invocation. The suite validates five fixed denial scenarios, creates an ephemeral certificate in memory using installed OpenSSL, then sends one fixed `server/discover` over TLS to its own disposable IPv4 loopback listener. The test hostname is a TLS identity only. No user address is accepted or resolved.
+
+The lab expects Git for Windows OpenSSL at `C:\Program Files\Git\usr\bin\openssl.exe` or Linux OpenSSL at `/usr/bin/openssl`. Unsupported installations return exit 2. A pass requires the expected discovery version, only the configured tools group, no server instructions, a verified local TLS session and one request. Attempt counts come from first-party instrumentation. They do not prove OS isolation or a third-party service's behavior.
+
+The boundary follows the [pinned discovery specification](https://modelcontextprotocol.io/specification/2026-07-28/server/discover). A server's self-reported identity cannot establish ownership. No flag enables external contact. See [the target decision packet](M4_B5_TARGET_APPROVAL.md).
+
+## Local-first development tests (GitHub Actions budget control)
 
 **Since 2026-10-31, cloud CI is manual-only.** Ordinary `push` and
 `pull_request` events no longer start GitHub Actions. The original

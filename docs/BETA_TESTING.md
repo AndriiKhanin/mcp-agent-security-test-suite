@@ -1,5 +1,19 @@
 # Fictional-only external beta acceptance protocol (M5-05)
 
+## Feedback triage
+
+The [independent Debian report in #59](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/issues/59#issuecomment-6639369464) describes Node 22 on Debian 13, three successful first runs and five matching fictional controls on `c85b03d`. The contributor also reported an incorrect 1 MiB error hint and checked the corrected boundary on `3a70cef`.
+
+**Disposition — low severity, reproducible usability defect.** The previous guidance described the wrong input limit. The limit itself was enforced. An internal Windows Node 22 comparison of `c85b03d` and the current source reproduced exit 0 at 4,096 bytes and exit 2 at 4,097 bytes and on malformed JSON. The older source showed 1 MiB on the errors. [#396](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/pull/396) corrected the hint to 4 KiB. The strengthened regression in `test/cli.test.mjs` pads a valid descriptor and a valid client config to the exact boundary, then adds a single byte. It checks both the message and absence of the private filename.
+
+This is one external observation outside the supported Windows/Ubuntu pair. It does not supply independent testing of the integrated candidate. [#59](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/issues/59) remains open for participant evidence, follow-up, cross-platform CI and an acceptance decision. The target is three genuinely independent developers with both supported OS families represented.
+
+## Integrated candidate walkthrough
+
+Use the immutable commit supplied with the candidate under review. Verify the SHA through the project channel first. Do not mix it with the earlier pin below. From a disposable clean checkout run `node tools/beta-review.mjs`, `node src/cli.mjs start --help` and the [complete offline example](GETTING_STARTED.md#run-a-complete-example). Build the [desk](../desk/README.md) outside the checkout. Compare Candidate with After fixes, assign a team, save the sample workspace and reopen it. Verify the expected result remains unchanged by editing workflow status. Test only the bundled example.
+
+Report the exact revision, OS, Node major, observed exit codes, matched count, any step that was confusing and whether the rerun was clear. Use the existing opt-in form only after reviewing the disclosure. Never attach a workspace, path, log, private config, server reply or a credential. Local operator smoke tests and generated example reports never count as independent testers.
+
 **Status:** engineering protocol for candidate `0.0.10-rc.1`. This document does **not** prove that an independent tester has run it. No real MCP servers, customer events, credentials, proprietary code, registry publication or external network tests are approved.
 
 ## F1 independent first-run beta — reviewed source candidate

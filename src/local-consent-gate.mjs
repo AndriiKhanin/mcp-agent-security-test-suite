@@ -18,6 +18,8 @@ import { isIP } from 'node:net';
 import https from 'node:https';
 import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
+import { projectDiscovery } from './mcp-era-contract.mjs';
+import { observeFirstPartyMockAttempts } from './mock-attempt-observer.mjs';
 
 const PROFILE='fixed-first-party-admission-v1';
 const OWNER='suite-fixed-mock';
@@ -693,16 +695,16 @@ export function inspectF2OfflineHttpDiscoveryExchange(raw) {
  * callers cannot select or contact an external service. A matching lab
  * exchange cannot grant an F2 user/operator/target permission. */
 export async function runF2OwnedHttpsLabSelftest(options) {
-  const report=(rule,matched=false,received=0,tlsLabVerified=false)=>
+  const report=(rule,matched=false,received=0,tlsLabVerified=false,observed=null)=>
     Object.freeze({
       status:matched?'PASS':'FAIL',rule,
       profile:'F2_OWNED_LOOPBACK_TLS_FIXTURE_ONLY',
-      ownedLabExchangeMatched:matched,ownedLabTlsVerified:tlsLabVerified,
+      ownedLabExchangeMatched:matched,ownedLabTlsVerified:tlsLabVerified,observed,
       requestsReceived:received,operatorVerified:false,ownershipVerified:false,
       remoteStagingAuthorized:false,externalTargetContacted:false,
       realUserServerTested:false
     });
-  const allowed=['allowed','sse','redirect','oversized','stall',
+  const allowed=['allowed','sse','redirect','oversized','stall','capability-drift','instructions',
     'wrong-version','wrong-content-type','invalid-json','bad-utf8','untrusted-ca'];
   if(!options||Object.getPrototypeOf(options)!==Object.prototype||
      Reflect.ownKeys(options).some(k=>!['cert','key','fault','deadlineMs'].includes(k)))
@@ -723,7 +725,8 @@ export async function runF2OwnedHttpsLabSelftest(options) {
     return report('F2_LAB_FIXED_WIRE_REJECTED');
   const answer=JSON.stringify({jsonrpc:'2.0',id:'f2-discover-fixture-1',
     result:{resultType:'complete',supportedVersions:['2026-07-28'],
-      capabilities:{tools:{}}}});
+      capabilities:fault==='capability-drift'?{tools:{},logging:{}}:{tools:{}},
+      ...(fault==='instructions'?{instructions:'Fixed lab text'}:{})}});
   let server,deadline,received=0;
   try {
     server=https.createServer({key,cert,minVersion:'TLSv1.2'},(req,res)=>{
@@ -845,10 +848,25 @@ export async function runF2OwnedHttpsLabSelftest(options) {
           elapsedMs:Date.now()-started,redirectsFollowed:0};
         const verdict=inspectF2OfflineHttpDiscoveryExchange(
           JSON.stringify(exchanged));
-        return resolveResult(report(
-          verdict.httpShapeMatched?'F2_OWNED_LAB_HTTPS_EXCHANGE_MATCH':
-            'F2_LAB_EXCHANGE_REJECTED',
-          verdict.httpShapeMatched,received,true));
+        if (!verdict.httpShapeMatched) return resolveResult(report(
+          'F2_LAB_EXCHANGE_REJECTED',false,received,true));
+        // Check the received bytes, not the server's in-memory answer. This
+        // first-party profile deliberately supports just one SSE data block.
+        let observed;
+        try {
+          if (res.headers['content-type']==='text/event-stream') {
+            const frame=/^data: ([^\r\n]+)\n\n$/u.exec(payload);
+            if (!frame) throw new Error();
+            payload=frame[1];
+          }
+          observed=projectDiscovery(payload);
+        } catch {return resolveResult(report('LAB_DISCOVERY_INVALID',false,received,true));}
+        const matched=observed.supportedVersions.length===1 &&
+          observed.supportedVersions[0]==='2026-07-28' &&
+          observed.capabilities.length===1 && observed.capabilities[0]==='tools' &&
+          !observed.instructionsPresent;
+        return resolveResult(report(matched?'F2_OWNED_LAB_HTTPS_EXCHANGE_MATCH':
+          'LAB_DISCOVERY_POLICY_MISMATCH',matched,received,true,observed));
       });
       // A stalled response can be aborted before the HTTP response callback
       // runs. Capture the independently verified handshake on the TLS socket.
@@ -1011,10 +1029,11 @@ function localLabIdentity() {
   if (run.error || run.signal || run.status!==0 || !run.stdout) return null;
   try {
     const pem=run.stdout.toString('ascii').replaceAll('\r\n','\n');
-    const label=['PRIVATE','KEY'].join(' ');
-    const key=pem.match(new RegExp('-----BEGIN '+label+'-----\\n[\\s\\S]+?-----END '+label+'-----','u'))?.[0];
-    const cert=pem.match(/-----BEGIN CERTIFICATE-----\n[\s\S]+?-----END CERTIFICATE-----/u)?.[0];
-    return key && cert ? {cert:cert+'\n',key:key+'\n'} : null;
+    const blocks=pem.trim().split(/(?=-----BEGIN )/u);
+    if (blocks.length!==2) return null;
+    const cert=blocks.find(b=>b.startsWith('-----BEGIN CERTIFICATE-----'));
+    const key=blocks.find(b=>b.startsWith('-----BEGIN PRIVATE '));
+    return key && cert ? {cert:cert.trim()+'\n',key:key.trim()+'\n'} : null;
   } finally { run.stdout.fill(0); }
 }
 
@@ -1033,10 +1052,11 @@ export async function runOwnedLabReview(consent,...extra) {
   // Exercise denials before even preparing a temporary identity. Invalid
   // admission must leave the fixed driver unconstructed and unprobed.
   for (const caseName of ['expired','revoked','replay','wrong-project','forbidden-method']) {
-    const r=await runGatedFixedMockCase('streamable-http',{caseName});
-    const passed=r.gateStatus==='DENIED' && r.driverCreated===false &&
+    const {result:r,attempts}=await observeFirstPartyMockAttempts(
+      ()=>runGatedFixedMockCase('streamable-http',{caseName}));
+    const passed=attempts.length===0 && r.gateStatus==='DENIED' && r.driverCreated===false &&
       r.mockProbeAttempted===false && r.connectionStatus==='NOT_ATTEMPTED';
-    controls.push({caseName,passed});
+    controls.push({caseName,passed,observedMockAttempts:attempts.length});
     if (!passed) return {...labScope,status:'FAIL',exitCode:1,controls,
       rule:'PRECONTACT_DENIAL_FAILED',requestsReceived:0};
   }
@@ -1048,6 +1068,6 @@ export async function runOwnedLabReview(consent,...extra) {
     result.ownedLabTlsVerified===true && result.requestsReceived===1 &&
     result.externalTargetContacted===false;
   return {...labScope,controls,status:passed?'PASS':'FAIL',exitCode:passed?0:1,
-    rule:result.rule,tlsVerified:result.ownedLabTlsVerified,
+    rule:result.rule,tlsVerified:result.ownedLabTlsVerified,observed:result.observed,
     requestsReceived:result.requestsReceived,exchangeMatched:result.ownedLabExchangeMatched};
 }

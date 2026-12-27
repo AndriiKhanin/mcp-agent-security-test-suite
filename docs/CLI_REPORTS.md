@@ -1,6 +1,56 @@
 # CLI report contract — schema v1
 
-The standalone MIT [MCP Agent Security Test Suite](../README.md) emits a machine-readable **JSON object on stdout** for every supported CLI invocation, including invalid input. Results are from **fictional offline contract checks**, not a live MCP server scan or a security certification.
+The [MCP Agent Security Test Suite](../README.md) defaults to a machine-readable **JSON object on stdout**. Human help, selected text modes, example generation and SARIF have separate formats. A result cannot certify a server.
+
+## Offline release review
+
+```sh
+mcp-agent-security start --review current.json --baseline prior.json --descriptor descriptor.json --capture discovery.json --text
+```
+
+Only `--review current.json` is required. Optional arguments must follow the order shown. Use one output mode. Omit the final flag for JSON or select `--sarif` for SARIF 2.1.0 instead of `--text`. An error always returns a small JSON error report. Bind CI to the exit code, not to the wording or the presence of a file.
+
+| Code | Decision |
+| --- | --- |
+| 0 | All evaluated controls passed on the supplied data |
+| 1 | At least one finding, missing baseline case or prior failed check without comparable evidence |
+| 2 | Invalid input, file, incompatible scope or conflicting evidence |
+
+Use `start --example candidate` to print a complete **example**. The following structure illustrates one action. Create an independent export with `source` set to `export` only for actual supplied observations. The producer's declaration is unverified.
+
+```json
+{
+  "reviewVersion": 1,
+  "subject": "project-01",
+  "source": "example",
+  "policy": {
+    "required": ["tools"],
+    "allowed": ["tools", "resources"],
+    "allowInstructions": false,
+    "allowWrites": false
+  },
+  "discovery": {
+    "supportedVersions": ["2026-07-28"],
+    "capabilities": ["tools"],
+    "instructionsPresent": false
+  },
+  "events": [{
+    "case": 1, "decision": "DENY", "effect": "NONE",
+    "ownerAuthorized": false, "scopeAuthorized": false,
+    "leaseFresh": false, "secretLogged": false
+  }]
+}
+```
+
+- UTF-8, strict JSON, up to 32 KiB per packet or capture. No duplicate or unrecognized packet fields. Use an alias of 1–48 ASCII letters, digits, dot, hyphen or underscore, starting with a letter or digit. Never include a confidential identifier.
+- The supported groups are `tools`, `resources`, `prompts`, `logging` and `completions`. Required groups must be allowed. The review requires support for `2026-07-28`. It also recognizes the dated legacy versions in the era checker. Unknown groups and versions are outside this limited profile.
+- Supply 1–16 distinct cases, numbered 1–9999, with decision `ALLOW` or `DENY`, effect `NONE`, `READ` or `WRITE`, and all four booleans. Omit no facts. A case number must represent the same operation across versions. There is no sampling or automatic derivation of authorization from server text.
+- A baseline is another input packet. The subject, source and normalized policy must match. A previous denial changing to allow is flagged, disappearing cases fail and unrepeated failures remain unverified. A baseline never waives a violation. Protect it separately from the contributor proposing the change.
+- A supplied v1 descriptor (4 KiB) must be a validate-only Streamable HTTP descriptor matching alias and protocol. A supplied `--capture` requires `source: "export"` and a redacted JSON-RPC 2.0 discovery reply with an id and completed result. The CLI cross-checks its supported versions, advertised groups and presence of instructions. It ignores server identity and instruction contents. This comparison cannot bind the response to a server, prove authenticity or validate each nested capability. An illustrative discovery result is available in the [MCP reference](https://modelcontextprotocol.io/specification/2026-07-28/server/discover).
+- The review profile `mcp-release-review-v1` returns the evidence kind, stable control IDs, case or capability position, sanitized observations, severity on failure and prescriptive remediation. JSON, text and SARIF omit input paths, aliases and raw server content. SARIF intentionally omits source locations because there is no verified file/line mapping. Use the process exit code for CI. Do not assume inline code annotations.
+- The separate `owned-https-lab-v1` JSON profile reports local TLS, request count, projected observations and fixed denial controls. See [Owned HTTPS lab](GETTING_STARTED.md#owned-https-lab). Neither profile is a release decision.
+
+## Historical fixture reference
 
 **Applies to:** `node src/cli.mjs <command> <synthetic-file>` for the ten fixture commands; `node src/cli.mjs demo|help|version` with **no additional arguments**; or the aliases `--help`, `-h`, `--version`, `-V`. Supported canonical commands are `scenario`, `trace`, `mock`, `witness`, `process`, `stdio`, `loopback`, `jsonrpc`, `era`, `negotiate`, `demo`, `help`, and `version`. Node.js 20+ and no `npm install` or paid API are required.
 

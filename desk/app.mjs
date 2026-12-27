@@ -1,9 +1,9 @@
 import {REVIEW_LIMIT,reviewSarif} from '../src/mcp-era-contract.mjs';
 import {MAX_PROJECTS,MAX_WORKSPACE,makeEntry,demoEntry,openWorkspace,saveWorkspace,updateEntry,
-  validatePortfolio,teamReport,csvReport,taskText} from './model.mjs';
+  validatePortfolio,teamReport,csvReport,taskText,engagementScope} from './model.mjs';
 import {esc,t,icon,btn,choice,word,label,remedy,evidenceLabel,orderedChecks,reviewHeader,
   checkList,inspect,portfolio,printReport} from './view.mjs';
-import {collectPacket,evidenceEditor,eventEditor} from './editor.mjs';
+import {collectPacket,evidenceEditor,eventEditor,attachDiscovery} from './editor.mjs';
 
 const $=s=>document.querySelector(s);
 const app=$('#app'),dialog=$('#dialog'),notice=$('#notice');
@@ -204,7 +204,21 @@ function exportsDialog() {
     actionRow('csv',t('Action list CSV','Список проверок CSV'),t('Controls, team and follow-up for spreadsheets','Проверки, ответственные и статусы для таблицы'),'board')+
     (batch?'':actionRow('sarif','SARIF 2.1.0',t('Open issues for compatible analysis tools','Замечания для совместимых инструментов'),'export')+
     actionRow('packet',t('Current evidence JSON','Пакет текущих данных JSON'),t('Contains your alias, policy and observations','Содержит псевдоним, политику и наблюдения'),'save'))+
-    actionRow('save',t('Save full workspace','Сохранить все проекты'),t('Private JSON with evidence, baselines and assignments','Приватный JSON с данными, базой и назначениями'),'save'));
+    actionRow('save',t('Save full workspace','Сохранить все проекты'),t('Private JSON with evidence, baselines and assignments','Приватный JSON с данными, базой и назначениями'),'save')+
+    actionRow('scope',t('Plan team support','Запросить сопровождение'),t('Create a minimal request for a service estimate','Подготовить обезличенную заявку на расчёт стоимости'),'stack'));
+}
+function scopeDialog() {
+  const one=shown().length===1;
+  show('scope',t('Team support request','Заявка на сопровождение'),`<p>${t(
+    'Share project counts and the desired service with a provider. The file excludes names, policy, evidence content and findings. Review it before sharing through your agreed contact channel.',
+    'Файл содержит количество проектов и выбранную услугу. Имена, политика, наблюдения и результаты исключены. Проверьте файл и передайте его через согласованный канал связи.')}</p>
+    <p>${evidenceLabel(entry())} · ${t('Projects','Проектов')} ${shown().length}</p>
+    ${one?actionRow('pilot',t('One-project pilot','Пилот для одного проекта'),
+      t('Setup, prioritized report and one retest','Настройка, отчёт с приоритетами и повторная проверка'),'export'):''}
+    ${actionRow('managed',t('Ongoing support','Регулярное сопровождение'),
+      t('Baseline upkeep, monthly review and team handoff','Поддержка базовой версии, ежемесячный разбор и передача результатов'),'export')}
+    <small>${t('Downloads scope.json only. No order or payment is submitted.',
+      'Скачается только scope.json. Заказ и оплата не оформляются.')}</small>`);
 }
 function printOptions() {
   show('print',t('Prepare client report','Отчёт для клиента'),`<form id="print-form">
@@ -285,7 +299,8 @@ async function handle(button) {
           'Выберите пакет с тем же проектом, источником и политикой.'));break;
     case 'create': case 'edit':
       show(action,action==='edit'?t('Edit evidence','Изменить данные'):t('New review','Новая проверка'),
-        evidenceEditor(action==='edit'?e.current:null));break;
+        evidenceEditor(action==='edit'?e.current:null));
+      attachDiscovery($('#evidence'));break;
     case 'add-case': {
       const set=new Set([...document.querySelectorAll('.case [name="number"]')].map(i=>Number(i.value)));
       if (document.querySelectorAll('.case').length>=16) return;
@@ -307,6 +322,9 @@ async function handle(button) {
       break;
     }
     case 'export': exportsDialog();break;
+    case 'scope': scopeDialog();break;
+    case 'pilot': case 'managed':
+      download('scope.json',format(engagementScope(shown(),action)));close();break;
     case 'print': printOptions();break;
     case 'json': download('review.json',format(page==='review'?e.report:teamReport(entries())));close();break;
     case 'sarif': download('review.sarif',format(reviewSarif(e.report)));close();break;

@@ -972,6 +972,21 @@ test('F2-E: actual owned-loopback TLS verifies JSON and request-scoped SSE',asyn
   }
 });
 
+test('F3: observed TLS response must match declared capabilities and instruction policy',async()=>{
+  for (const fault of ['allowed','sse','instructions','capability-drift']) {
+    const r=await runF2OwnedHttpsLabSelftest({cert:F2_LAB_CERT,key:F2_LAB_KEY,fault,deadlineMs:3000});
+    assert.equal(r.requestsReceived,1);
+    assert.ok(r.ownedLabTlsVerified);
+    assert.deepEqual(r.observed.supportedVersions,['2026-07-28']);
+    assert.equal(r.observed.instructionsPresent,fault==='instructions');
+    assert.equal(r.observed.capabilities.includes('logging'),fault==='capability-drift');
+    assert.ok(!JSON.stringify(r).includes('Fixed lab text'));
+    assert.equal(r.status,['allowed','sse'].includes(fault)?'PASS':'FAIL');
+    if(r.status==='FAIL') assert.equal(r.rule,'LAB_DISCOVERY_POLICY_MISMATCH');
+    assert.equal(r.realUserServerTested,false);
+  }
+});
+
 test('F2-E: real TLS lab rejects redirects, oversized, stalled and malformed replies',async()=>{
   for(const fault of ['redirect','oversized','stall',
     'wrong-version','wrong-content-type','invalid-json','bad-utf8','untrusted-ca']){

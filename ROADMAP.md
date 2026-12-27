@@ -2,7 +2,23 @@
 
 > **Mission:** Build a practical, free and open-source MCP/AI-agent security testing product that helps developers find contract, authorization and unsafe tool-execution mistakes **before deployment**. All future connections to external systems must be explicitly authorized, bounded and isolated. Passing tests is not a security certification.
 >
-> **Last reviewed:** 2026-11-04 · **Current candidate:** `v0.0.10-rc.1` (not published) · **F0 DONE, F1 IN PROGRESS** · **F2 bounded source/test implementation APPROVED under [#21](../../issues/21#issuecomment-6639531672), tracked in [#403](../../issues/403); first real external staging contact remains separately BLOCKED**
+> **Engineering review:** 2026-12-27 · **Current candidate:** `v0.0.10-rc.1` (unpublished) · **F0 DONE, F1 IN PROGRESS** · **F2 local development** [#403](../../issues/403) · **External staging BLOCKED** [#21](../../issues/21)
+
+## Delivery checkpoint
+
+This branch integrates the local revisions from [#415](../../pull/415), [#417](../../pull/417), [#418](../../pull/418) and the discovery clarification from [#399](../../pull/399). The following distinguishes implemented engineering from independent acceptance. The dated history below records earlier decisions.
+
+| Phase | Delivered for evaluation | Remaining before acceptance |
+| --- | --- | --- |
+| F0 · Done | Synthetic baseline, local fixtures and deterministic checks | Preserve on every revision |
+| F1 · In progress | CLI help, offline import, config selection, [Review Desk](desk/README.md), installed-package tests | Independent first-use review and exact integrated Windows/Ubuntu × Node 20/22 results |
+| F2 · In progress, external contact blocked | Fixed first-party HTTPS discovery lab, offline tripartite evidence consistency, replay and consent controls | Independently verified ownership, operator, isolated transport, authorization lifecycle and separately approved exact target under #21 |
+| F3 · Partial | Observed TLS lab version and capability checks, denial instrumentation and offline comparisons of operator-supplied exports | Accepted observations on the scoped target after F2 |
+| F4 · Partial | Text, JSON, SARIF, baseline regression checks, CSV, portfolio, team handoff and printable reports | Independent review of evidence provenance and verification of the full authorized workflow after F3 |
+| F5 · Open | [One reported Debian run triaged](docs/BETA_TESTING.md#feedback-triage) and a reproducible handoff | Three independent participants covering Windows and Ubuntu, qualifying report, accepted triage and fresh CI |
+| F6 · Blocked | Package preflight, local archive verification and separate desk build receipt | [Independent assessment](../../issues/43), disposition of critical/high findings, reviewed release bytes, explicit version/channel approval, publication and independent clean install |
+
+No phase transition follows from a local check. The desk cannot grant authorization. Publishing an approved version remains a separate operation.
 
 This roadmap is the **source of truth for priorities and acceptance criteria**. GitHub Issues track the individual tasks; merged PRs and GitHub Actions runs are the evidence. Version names and milestone scope can change when requirements are better understood. Do not read future milestones as implemented features.
 
@@ -15,7 +31,7 @@ evidence-backed human + CI report, fix a problem and rerun. The product
 must never interpret untrusted tool output as permission. "PASS" is
 limited to the tested checks — **not** a guarantee against all attacks.
 
-**Current state at 2026-10-31:** **F0 DONE; F1 IN PROGRESS**. We have a
+**Historical baseline at 2026-10-31:** **F0 DONE; F1 IN PROGRESS**. We have a
 mature *first-party offline/synthetic harness*, not a working general
 real-project security scanner. Main commit
 `96533e16d20e987a8702eb0aab50629850b7fcff`,
@@ -41,8 +57,8 @@ Do not invent M64/M65 merely to continue synthetic matrices.
 | **F0 — Tested foundation** | **DONE** | MIT open source, deterministic fictional MCP/security contracts, source-owned loopback mock, two-OS/two-Node CI, local install/custody doctor. Engineering only. |
 | **F1 — One user journey** | **IN PROGRESS — first CLI entry accepted [#387](../../pull/387); onboarding usability remains** | One documented CLI path for demo → config import/validation → safe staged check → results/CI; no need to navigate dozens of internal source-only scripts. Supported vs unsupported targets/versions stated plainly. Clean checkout and disposable package usability smoke; clear errors and help. |
 | **F2 — Authorized staging adapter** | **SOURCE/TEST IMPLEMENTATION APPROVED [#21](../../issues/21#issuecomment-6639531672), [#403](../../issues/403); first real HTTPS target contact BLOCKED** | Build a disabled-by-default, first-party, isolated non-production **HTTPS staging** discovery-only profile for pinned MCP `2026-07-28` `server/discover`. Enforce independent ownership/consent and exact target/method admission; DNS/TLS/SSRF/proxy/redirect/time/size protection, no credentials/writes/arbitrary child commands. First outbound request needs separately approved exact target and verified negative tests. |
-| **F3 — Useful observed checks** | **NOT STARTED; depends on F2** | In approved staging, compare declared versus observed protocol/version/capabilities/metadata and permitted read-only behavior. Separately exercise denial, replay, forged authority and attack fixtures in a *disposable first-party lab*. Each finding states whether evidence is real authorized staging, OS-witnessed lab, or synthetic model. Never attribute source-owned toy successes to external agent security. |
-| **F4 — Actionable reports + CI** | **NOT STARTED; depends on F3** | One supported command delivers bounded text/JSON with fixed finding IDs, evidence source, severity/limitations, reproducer, remediation, result 0=matched, 1=violations, 2=invalid/blocked, and repeatable CI output. Cross-platform user installation test; intentional package changes reviewed, no silent modification of frozen 80-path inventory. |
+| **F3 — Useful observed checks** | **PARTIAL — lab only. Target acceptance depends on F2** | In approved staging, compare declared versus observed protocol/version/capabilities/metadata and permitted read-only behavior. Separately exercise denial, replay, forged authority and attack fixtures in a *disposable first-party lab*. Each finding states whether evidence is real authorized staging, OS-witnessed lab, or synthetic model. Never attribute source-owned toy successes to external agent security. |
+| **F4 — Actionable reports + CI** | **PARTIAL — offline and local reports. Target acceptance depends on F3** | One supported command delivers bounded text/JSON with fixed finding IDs, evidence source, severity/limitations, reproducer, remediation, result 0=matched, 1=violations, 2=invalid/blocked, and repeatable CI output. Cross-platform user installation test; intentional package changes reviewed, no silent modification of frozen 80-path inventory. |
 | **F5 — Independent adopter beta** | **OPEN now for fictional-only path [#59](../../issues/59); final product validation after F4** | Target **3 genuinely independent developers**, Windows and Ubuntu represented; at least one genuine opt-in report satisfies #59; capture setup usability, reproducible findings and false alarm/missed-boundary feedback. Triage and fix blockers; rerun fresh 4/4 CI. Self-reported external scanner observations [#329](../../issues/329) do **not** count as product beta. |
 | **F6 — Independent audit + release** | **BLOCKED by F2–F5 and [#43](../../issues/43)** | Independent assessor reviews final shipped source + bytes, boundaries and provenance; no unresolved critical/high issues, reproducible final package, exact 4/4 main CI, explicit owner authorization for selected version/channel, GitHub Release and/or npm as specifically approved, then independent clean install and end-to-end first-run verification. **This is the finish line.** |
 

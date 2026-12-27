@@ -1,4 +1,4 @@
-import {REVIEW_CAPABILITIES,parseReviewPacket} from '../src/mcp-era-contract.mjs';
+import {REVIEW_CAPABILITIES,REVIEW_LIMIT,parseReviewPacket,projectDiscovery} from '../src/mcp-era-contract.mjs';
 import {btn,esc,t} from './view.mjs';
 
 const columns=[
@@ -30,6 +30,11 @@ export function evidenceEditor(p) {
       <input name="subject" maxlength="48" placeholder="project-01" value="${esc(p?.subject??'')}" ${p?'readonly':''} required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{0,47}" autocomplete="off" spellcheck="false">
     </label>
     <h3>${t('Policy and discovery','Политика и протокол')}</h3>
+    ${p?.source==='example'?'':`<details class="capture"><summary>${t('Fill from a local discovery response','Заполнить из локального ответа сервера')}</summary>
+    <p>${t('One redacted server/discover JSON, up to 32 KiB. Only versions, capability groups and presence of instructions are kept.',
+      'Один обезличенный JSON server/discover до 32 КиБ. Сохраняются только версии, группы функций и наличие инструкций.')}</p>
+    <input id="capture" type="file" accept=".json,application/json" aria-label="server/discover JSON">
+    <p role="status" id="captured"></p></details>`}
     <div class="capabilities">${head.map(h=>'<b>'+h+'</b>').join('')}
     ${REVIEW_CAPABILITIES.map(cap=>`<span>${cap}</span>${[
       ['allowed',policy?.allowed],['required',policy?.required],['capabilities',d?.capabilities]
@@ -66,4 +71,27 @@ export function collectPacket(form,source) {
     })};
   if (source==='export' && !data.has('confirm')) throw Error('CONFIRM_REQUIRED');
   return JSON.stringify(parseReviewPacket(JSON.stringify(packet)));
+}
+
+export function attachDiscovery(form) {
+  const file=form.querySelector('#capture');
+  if (!file) return;
+  const message=form.querySelector('#captured');
+  const submit=form.querySelector('[type=submit]');
+  file.addEventListener('change',async()=>{
+    const selected=file.files[0];
+    if (!selected) return;
+    file.disabled=submit.disabled=true;
+    try {
+      if (selected.size>REVIEW_LIMIT) throw Error();
+      const observed=projectDiscovery(new TextDecoder('utf-8',{fatal:true}).decode(await selected.arrayBuffer()));
+      for (const [name,values] of [['versions',observed.supportedVersions],['capabilities',observed.capabilities]]) {
+        for (const box of form.querySelectorAll('[name="'+name+'"]')) box.checked=values.includes(box.value);
+      }
+      form.elements.instructionsPresent.checked=observed.instructionsPresent;
+      message.textContent=t('Fields filled. Verify them before continuing.','Поля заполнены. Проверьте значения перед продолжением.');
+    } catch {
+      message.textContent=t('Unsupported response. Fields stayed unchanged.','Ответ не принят. Поля не изменены.');
+    } finally { file.value=''; file.disabled=submit.disabled=false; }
+  });
 }

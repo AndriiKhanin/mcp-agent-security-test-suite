@@ -159,6 +159,35 @@ function selection(value, supported, min=0) {
   return [...value].sort();
 }
 
+/**
+ * Reduce one existing redacted server/discover result to a finite vocabulary.
+ * The server can claim anything. No response identity, instructions, id,
+ * nested values, or excess metadata are ever returned or used as authority.
+ */
+export function projectDiscovery(text) {
+  requireReview(typeof text==='string' && text.length<=REVIEW_LIMIT &&
+    new TextEncoder().encode(text).length<=REVIEW_LIMIT,'INVALID_DISCOVERY_EXPORT');
+  try {
+    const message=parseStrictJson(text);
+    requireReview(fields(message,['jsonrpc','id','result']) && message.jsonrpc==='2.0' &&
+      ((typeof message.id==='string' && message.id.length>=1 && message.id.length<=128) ||
+        Number.isSafeInteger(message.id)));
+    const r=message.result;
+    requireReview(obj(r) && r.resultType==='complete' && obj(r.capabilities) &&
+      Object.keys(r).every(k=>['resultType','supportedVersions','capabilities','_meta',
+        'instructions','ttlMs','cacheScope'].includes(k)) &&
+      (!own(r,'_meta') || obj(r._meta)) &&
+      (!own(r,'ttlMs') || (Number.isSafeInteger(r.ttlMs) && r.ttlMs>=0)) &&
+      (!own(r,'cacheScope') || ['public','private'].includes(r.cacheScope)) &&
+      (!own(r,'instructions') || typeof r.instructions==='string'));
+    const capabilities=selection(Object.keys(r.capabilities),REVIEW_CAPABILITIES);
+    // This profile compares advertised groups only, not optional subfeatures.
+    requireReview(capabilities.every(name=>obj(r.capabilities[name])));
+    return {supportedVersions:selection(r.supportedVersions,reviewVersions,1),
+      capabilities,instructionsPresent:own(r,'instructions')};
+  } catch {reviewError('INVALID_DISCOVERY_EXPORT');}
+}
+
 /** Strict projection. Keep raw MCP replies, auth, logs and endpoint URLs out. */
 export function parseReviewPacket(text) {
   requireReview(typeof text==='string' && text.length<=REVIEW_LIMIT &&
@@ -329,6 +358,8 @@ export function reviewText(report) {
       '  '+row.remediation);
   }
   for(const id of report.unverified) lines.push('[review] '+id+' — restore the previous case conditions.');
+  if (report.descriptorEvidence) lines.push('Descriptor alias and profile matched. No server identity verified.');
+  if (report.discoveryEvidence) lines.push('Discovery projection matched an unverified local JSON export.');
   return lines.join('\n')+'\n';
 }
 
@@ -344,7 +375,9 @@ export function reviewSarif(report) {
   return {version:'2.1.0',$schema:'https://json.schemastore.org/sarif-2.1.0.json',
     runs:[{tool:{driver:{name:'MCP Agent Security Test Suite',rules}},
       properties:{evidence:report.evidence,externalTargetContacted:false,
-        profile:report.profile,compared:report.compared,exitCode:report.exitCode},
+        profile:report.profile,compared:report.compared,exitCode:report.exitCode,
+        descriptorEvidence:report.descriptorEvidence??'NOT_SUPPLIED',
+        discoveryEvidence:report.discoveryEvidence??'NOT_SUPPLIED'},
       results:failed.map(c=>({ruleId:c.code,level:c.severity==='medium'?'warning':'error',
         message:{text:c.id+' — '+c.observation+'. '+c.remediation},
         properties:{reviewId:c.id,change:c.change,severity:c.severity}}))}]};

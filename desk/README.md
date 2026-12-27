@@ -4,10 +4,10 @@ Review a proposed MCP configuration change against its previous evidence, assign
 
 ## Open the desk
 
-From a clean source checkout on Node 20 or 22, choose a new HTML filename outside this directory.
+From a clean source checkout on Node 20 or 22, choose new output names outside the checkout.
 
 ```sh
-node desk/build.mjs review-desk.html > desk-receipt.json
+node desk/build.mjs ../review-desk.html > ../desk-receipt.json
 node --test desk/desk.test.mjs
 ```
 
@@ -20,6 +20,12 @@ Open the HTML file locally in a modern browser. Keep the receipt with the file. 
 3. Use **Compare** to replace the baseline or evaluate a new packet. Keep the same alias, source and policy. Case numbers identify the same operation across versions. A missing case, a newly allowed denial, or an earlier failure that was not re-tested blocks a clean result. A policy change needs separate human review and a new baseline. A packet can be authored or altered by anyone. Store trusted baselines outside the producer's control.
 4. Assign a team and track work. The workflow never changes a test outcome. Open **Portfolio** to aggregate up to twelve distinct aliases. Examples and your files are kept in separate groups.
 5. Export the current review or portfolio. Print the client view to PDF and turn off browser headers and footers to avoid disclosing a local filename. Only include aliases or company names with permission. JSON and CSV reports omit aliases. **Current evidence** and **Save workspace** retain the alias, policy and actions. Treat those files as private. Save before closing. There is no background save.
+
+**Discovery import.** In a new review, expand *Fill from a local discovery response* to project an existing redacted JSON response into the version, capability and instruction controls. Raw server text is discarded. Confirm the projected facts before continuing. For direct CLI verification against a separate export use `start --review current.json --capture discovery.json`.
+
+## Request an implementation estimate
+
+Select **Export → Plan team support**. A one-project pilot covers onboarding, a report and a retest. Managed reviews also cover follow-up and baseline maintenance. Inspect `scope.json` before sending it through your chosen provider's agreed channel. Its five fields are a format version, project and comparison counts, desired service and example or unverified classification. It contains no observations, contacts, aliases or findings. Keep the workspace private. No request is sent automatically.
 
 ## Use the same result in CI
 

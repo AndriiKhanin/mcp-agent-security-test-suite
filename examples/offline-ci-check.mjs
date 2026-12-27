@@ -139,7 +139,9 @@ function runLocalSuite(mode){
   const stages=[
     {name:'regression',args:quick
       ? ['--test','test/cli.test.mjs','test/cli-discovery.test.mjs','test/demo.test.mjs']
-      : ['--test']},
+      // Avoid saturating large Windows hosts with concurrent npm installs
+      // and disposable mock servers. Same test set, deadlines and exit gate.
+      : ['--test','--test-concurrency=3']},
     {name:'fictional-smoke',args:[fileURLToPath(import.meta.url)]}
   ];
   const receipts=[];

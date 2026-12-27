@@ -1,7 +1,7 @@
 /**
- * M4-B4: TEST-ONLY instrumentation of reviewed first-party mock attempt sites.
- * AsyncLocalStorage keeps concurrent tests separate. This is not OS tracing,
- * a security boundary, audit provenance, authentication, or a CLI feature.
+ * Instrumentation of reviewed first-party mock attempt sites for regression
+ * tests and the fixed lab. AsyncLocalStorage isolates concurrent invocations.
+ * This cannot establish OS tracing, provenance or operator authentication.
  * Only fixed symbolic event names cross the observation seam.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -18,7 +18,7 @@ export function noteFirstPartyMockAttempt(name) {
   if(attempts)attempts.push(name);
 }
 
-/** For trusted in-repository tests only; not exposed by CLI/fixture JSON.
+/** Only reviewed first-party code selects the callback. No fixture callbacks.
  * Recording is observational and cannot block or authorize a real effect.
  */
 export async function observeFirstPartyMockAttempts(run) {

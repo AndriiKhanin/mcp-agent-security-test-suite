@@ -666,6 +666,25 @@ test('R1: packed CLI installs from a temporary offline archive and handles PASS/
     assert.ok(!linkedReport.stdout.includes(httpDescriptor.transport.endpoint));
     httpDescriptor.policy.allowNetwork=true;
     assert.equal(reviewWithDescriptor().status,2);
+    const exported=JSON.parse(readFileSync(join(adopter,'clean.json'),'utf8'));
+    exported.source='export';
+    writeFileSync(join(adopter,'export.json'),JSON.stringify(exported));
+    const response={jsonrpc:'2.0',id:'PRIVATE_ID',result:{resultType:'complete',
+      supportedVersions:['2026-07-28'],capabilities:{tools:{},resources:{}}}};
+    const checkCapture=()=>{
+      writeFileSync(join(adopter,'discovery.json'),JSON.stringify(response));
+      return adopterRun('start','--review','export.json','--capture','discovery.json');
+    };
+    const verified=checkCapture();
+    assert.equal(verified.status,0);
+    assert.equal(JSON.parse(verified.stdout).discoveryEvidence,'UNVERIFIED_EXPORT_PROJECTION_MATCH');
+    assert.doesNotMatch(verified.stdout,/PRIVATE_ID/);
+    response.result.instructions='PRIVATE_TEXT';
+    const mismatch=checkCapture();
+    assert.equal(mismatch.status,2);
+    assert.equal(JSON.parse(mismatch.stdout).errorCode,'DISCOVERY_MISMATCH');
+    assert.doesNotMatch(mismatch.stdout,/PRIVATE/);
+    assert.equal(adopterRun('start','--review','clean.json','--capture','discovery.json').status,2);
     assert.equal(adopterRun('start','--review','clean.json','--execute').status,2);
     assert.equal(adopterRun('start','--review','clean.json','--text','--sarif').status,2);
     assert.equal(adopterRun('start','--lab').status,2);
