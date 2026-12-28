@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="252" viewBox="0 0 1080 252" role="img" aria-labelledby="heading">
+<title id="heading">MCP Review Desk · Changes in sight. Releases under control.</title>
+<defs>
+ <radialGradient id="depth" cx=".8" cy=".5" r=".65"><stop stop-color="#104c45"/><stop offset=".52" stop-color="#0b2028"/><stop offset="1" stop-color="#070f18"/></radialGradient>
+ <linearGradient id="edge" x2=".8" y2="1"><stop stop-color="#f0ffeb"/><stop offset=".48" stop-color="#99f9d1"/><stop offset="1" stop-color="#35897f"/></linearGradient>
+ <path id="shield" d="M0 -89 Q38 -64 76 -59 L74 -2 Q69 52 0 96 Q-69 52 -74 -2 L-76 -59 Q-38 -64 0 -89Z"/>
+</defs>
+<rect width="1080" height="252" rx="18" fill="url(#depth)"/>
+<g fill="none" stroke="#88efce" stroke-opacity=".23"><path d="M624 21 C745 21 728 107.1 827 84 S998 89.25 1140 -42"/><path d="M624 36 C745 36 728 109.8 827 90 S998 94.5 1140 -18"/><path d="M624 51 C745 51 728 112.5 827 96 S998 99.75 1140 6"/><path d="M624 66 C745 66 728 115.2 827 102 S998 105 1140 30"/><path d="M624 81 C745 81 728 117.9 827 108 S998 110.25 1140 54"/><path d="M624 96 C745 96 728 120.6 827 114 S998 115.5 1140 78"/><path d="M624 111 C745 111 728 123.3 827 120 S998 120.75 1140 102"/><path d="M624 126 C745 126 728 126 827 126 S998 126 1140 126"/><path d="M624 141 C745 141 728 128.7 827 132 S998 131.25 1140 150"/><path d="M624 156 C745 156 728 131.4 827 138 S998 136.5 1140 174"/><path d="M624 171 C745 171 728 134.1 827 144 S998 141.75 1140 198"/><path d="M624 186 C745 186 728 136.8 827 150 S998 147 1140 222"/><path d="M624 201 C745 201 728 139.5 827 156 S998 152.25 1140 246"/><path d="M624 216 C745 216 728 142.2 827 162 S998 157.5 1140 270"/><path d="M624 231 C745 231 728 144.9 827 168 S998 162.75 1140 294"/></g>
+<g fill="#9cf6d6"><circle cx="632" cy="32" r="4"/><circle cx="711" cy="45" r="2"/><circle cx="701" cy="59" r="2"/><circle cx="691" cy="72" r="2"/><circle cx="681" cy="86" r="4"/><circle cx="671" cy="99" r="2"/><circle cx="661" cy="113" r="2"/><circle cx="651" cy="126" r="2"/><circle cx="641" cy="140" r="4"/><circle cx="720" cy="153" r="2"/><circle cx="710" cy="167" r="2"/><circle cx="700" cy="180" r="2"/><circle cx="690" cy="194" r="4"/><circle cx="680" cy="207" r="2"/><circle cx="670" cy="221" r="2"/><circle cx="971" cy="147" r="4"/><circle cx="1020" cy="92" r="3"/></g>
+<g transform="translate(870 124)" stroke="url(#edge)" stroke-linejoin="round">
+ <use href="#shield" transform="translate(-40 0)" fill="#112d35" opacity=".6"/>
+ <use href="#shield" transform="translate(-20 0)" fill="#143734"/>
+ <use href="#shield" fill="#0b1c23" stroke-width="3"/>
+ <use href="#shield" transform="scale(.86)" fill="none" opacity=".33"/>
+ <path d="M-31 0 L-9 22 L36 -24" stroke-width="11" fill="none" stroke-linecap="round"/>
+</g>
+<g font-family="Segoe UI,Arial,sans-serif">
+ <text x="54" y="116" fill="#effdfa" font-weight="700" font-size="61" letter-spacing="-2">MCP <tspan fill="#9df1ce">Review Desk</tspan></text>
+ <text x="56" y="166" fill="#cfdae2" font-size="25">Changes in sight. Releases under control.</text>
+</g></svg>

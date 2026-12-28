@@ -1,3 +1,23 @@
+![MCP Review Desk — Changes in sight. Releases under control.](.github/review-desk.svg)
+
+**[Try the public beta](#independent-beta-one-safe-first-run-about-10-minutes)** · **[Roadmap](ROADMAP.md)** · **[Track development](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/issues/385)** · **[Enterprise enquiries](mailto:contact@khanincreative.com)**
+
+## MCP Review Desk
+
+What changed between two versions of an MCP server, and should the new version ship?
+Review Desk helps teams answer that question when AI agents use company data and services.
+
+Imagine an agent that could only read invoices yesterday. An update adds permission to edit them.
+The reviewer can see the new permission, check it against company policy and decide whether to approve the release.
+
+| Edition | What you can review | Availability |
+| --- | --- | --- |
+| **MCP Agent Security Test Suite** | Explore fictional examples and expected behaviour with offline tests and local mocks. | Public source candidate in this repository. |
+| **MCP Review Desk Enterprise** | Compare versions, review policy decisions and automatically check actual operation results when the source provides an activity log. | Private edition in development. |
+
+This repository hosts the public suite, documentation, roadmap and issue tracker.
+Enterprise code and builds stay private. Please keep company data and activity logs out of public issues.
+
 # MCP Agent Security Test Suite — v0.0.10-rc.1
 
 ## Independent beta: one safe first run (about 10 minutes)
