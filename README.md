@@ -1,4 +1,7 @@
-![MCP Review Desk — Changes in sight. Releases under control.](.github/review-desk.svg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/review-desk-still.webp">
+  <img src="assets/review-desk.webp" width="100%" alt="MCP Review Desk — Changes in sight. Releases under control.">
+</picture>
 
 **[Try the public beta](#independent-beta-one-safe-first-run-about-10-minutes)** · **[Roadmap](ROADMAP.md)** · **[Track development](https://github.com/AndriiKhanin/mcp-agent-security-test-suite/issues/385)** · **[Enterprise enquiries](mailto:contact@khanincreative.com)**
 
