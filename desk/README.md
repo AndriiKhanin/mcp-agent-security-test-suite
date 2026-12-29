@@ -11,7 +11,7 @@ node desk/build.mjs ../review-desk.html > ../desk-receipt.json
 node --test desk/desk.test.mjs
 ```
 
-Open the HTML file locally in a modern browser. Keep the receipt with the file. The build hashes the exact inputs, normalizes source line endings for HTML and embeds Public Sans with its OFL license. A strict content security policy restricts script and style execution to the embedded content and blocks network connections. No script is fetched. The receipt is self-generated and requires an independent comparison for provenance.
+Open the HTML file locally in a modern browser. The desk starts in English regardless of browser locale. Select RU for Russian or EN to switch back. Keep the receipt with the file. The build hashes the exact inputs, normalizes source line endings for HTML and embeds Public Sans with its OFL license. A strict content security policy restricts script and style execution to the embedded content and blocks network connections. No script is fetched. The receipt is self-generated and requires an independent comparison for provenance.
 
 ## Complete a review
 

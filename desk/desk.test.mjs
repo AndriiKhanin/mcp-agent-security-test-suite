@@ -21,6 +21,9 @@ test('Desk builds from an explicit inventory, with an offline-only CSP and deter
   assert.equal(receipt.releaseApproved,false);
   assert.equal(html,buildDesk());
   assert.match(html,/default-src 'none'/);
+  assert.match(html,/<html lang="en">/);
+  assert.doesNotMatch(html,/navigator\.language/);
+  assert.match(html,/Switch to Russian/);
   assert.match(html,/connect-src 'none'/);
   assert.doesNotMatch(html,/<script[^>]+src=|\beval\(|\bfetch\(|localStorage|indexedDB|https?:\/\/[^ ]+\.js\b/i);
   for (const tag of ['style','script']) {

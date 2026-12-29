@@ -10,7 +10,7 @@ const app=$('#app'),dialog=$('#dialog'),notice=$('#notice');
 const data={example:[demoEntry()],export:[]};
 let mode='example',page='review',index=0,filter='issues',selected=null;
 let cleaned=false,brand='',includeAlias=false,dirty=false,modal='',opener=null,timer;
-document.documentElement.lang=navigator.language.toLowerCase().startsWith('ru')?'ru':'en';
+document.documentElement.lang='en';
 const entries=()=>data[mode], entry=()=>entries()[index];
 const shown=()=>page==='portfolio'?entries():[entry()];
 const format=o=>JSON.stringify(o,null,2)+'\n';
